@@ -1,0 +1,48 @@
+name: fa23-bse-011-jenkins
+
+services:
+  controller:
+    build: ./jenkins/controller
+    image: fa23-bse-011-jenkins-controller:latest
+    container_name: fa23-bse-011-jenkins-controller
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?set in .env}
+      REPO_URL: ${REPO_URL:?set in .env}
+    volumes:
+      - jenkins-home:/var/jenkins_home
+    networks: [jenkins]
+    mem_limit: 1536m
+    cpus: 1.5
+    restart: unless-stopped
+
+  agent:
+    build: ./jenkins/agent
+    image: fa23-bse-011-jenkins-agent:latest
+    container_name: fa23-bse-011-jenkins-agent
+    environment:
+      JENKINS_URL: http://fa23-bse-011-jenkins-controller:8080
+      JENKINS_AGENT_NAME: fa23-bse-011-linux
+      JENKINS_SECRET: ${AGENT_SECRET:-}
+      JENKINS_WEB_SOCKET: "true"
+      JENKINS_AGENT_WORKDIR: /home/jenkins/agent
+    volumes:
+      - agent-workspace:/home/jenkins/agent
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks: [jenkins]
+    mem_limit: 1g
+    cpus: 1.0
+    depends_on: [controller]
+    restart: unless-stopped
+
+volumes:
+  jenkins-home:
+    name: fa23-bse-011-jenkins-home
+  agent-workspace:
+    name: fa23-bse-011-agent-workspace
+
+networks:
+  jenkins:
+    name: fa23-bse-011-jenkins-network
