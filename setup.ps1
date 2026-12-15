@@ -1,7 +1,7 @@
 # One-time setup: GitHub push, report receiver, Jenkins controller + agent, first build.
 Set-Location $PSScriptRoot
 $ProgressPreference = 'SilentlyContinue'
-$jenkins = 'http://localhost:8080'
+$jenkins = 'http://localhost:8090'
 $node = 'fa23-bse-011-linux'
 $job = 'fa23-bse-011-assignment-pipeline'
 
@@ -63,11 +63,14 @@ if (-not $ready) { docker logs --tail 40 fa23-bse-011-jenkins-controller; Stop-S
 Step 'Connecting the agent'
 $pair = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("admin:$($settings.JENKINS_ADMIN_PASSWORD)"))
 $headers = @{ Authorization = "Basic $pair" }
-try { $response = Invoke-WebRequest "$jenkins/computer/$node/jenkins-agent.jnlp" -Headers $headers -UseBasicParsing }
+try {
+    $crumb = Invoke-RestMethod "$jenkins/crumbIssuer/api/json" -Headers $headers -SessionVariable session
+    $headers[$crumb.crumbRequestField] = $crumb.crumb
+    $groovy = "println(jenkins.model.Jenkins.get().getComputer('$node').getJnlpMac())"
+    $secret = (Invoke-RestMethod "$jenkins/scriptText" -Method Post -Headers $headers -WebSession $session -Body @{ script = $groovy }).Trim()
+}
 catch { Stop-Setup "Could not read the agent secret: $($_.Exception.Message)" }
-$content = $response.Content
-if ($content -is [byte[]]) { $content = [Text.Encoding]::UTF8.GetString($content) }
-$secret = @(([xml]$content).jnlp.'application-desc'.argument)[0]
+if ($secret -notmatch '^[0-9a-f]{64}$') { Stop-Setup "Unexpected reply while reading the agent secret: $secret" }
 $lines = @(Get-Content .env | Where-Object { $_ -notlike 'AGENT_SECRET=*' }) + "AGENT_SECRET=$secret"
 Set-Content -Path .env -Encoding ascii -Value $lines
 docker compose up -d --build agent
@@ -82,8 +85,6 @@ if (-not $online) { docker logs --tail 40 fa23-bse-011-jenkins-agent; Stop-Setup
 Write-Host 'Agent is online.' -ForegroundColor Green
 
 Step 'Starting the first build'
-$crumb = Invoke-RestMethod "$jenkins/crumbIssuer/api/json" -Headers $headers -SessionVariable session
-$headers[$crumb.crumbRequestField] = $crumb.crumb
 Invoke-WebRequest "$jenkins/job/$job/build" -Method Post -Headers $headers -WebSession $session -UseBasicParsing | Out-Null
 
 Write-Host "`nDONE. Open $jenkins and sign in as admin." -ForegroundColor Green

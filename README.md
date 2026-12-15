@@ -14,7 +14,7 @@ Docker Desktop (WSL 2 backend), Git, Python 3 on the host, and about 6 GB of fre
 3. Double-click `1-SETUP.bat`. It asks for a Jenkins admin password and the repository URL,
    pushes the code, starts the report receiver, builds both containers, connects the agent
    and starts the first build.
-4. Open http://localhost:8080 and sign in as `admin`.
+4. Open http://localhost:8090 and sign in as `admin`.
 
 ## Run the application and tests without Jenkins
 ```bash
