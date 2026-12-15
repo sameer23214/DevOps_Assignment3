@@ -9,7 +9,7 @@ def validate_submission(data):
     title = data.get("title", "").strip()
     url = data.get("url", "").strip()
 
-    if not name or not title or not url:
+    if not name or not regNumber or not title or not url:
         return False, "All fields (name, registration number, title, url) are required."
 
     url_pattern = re.compile(
